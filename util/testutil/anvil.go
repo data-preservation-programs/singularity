@@ -31,6 +31,7 @@ func (a *AnvilInstance) Close() {
 // Returns when the fork is ready to accept connections.
 func StartAnvil(t *testing.T, upstreamRPC string) *AnvilInstance {
 	t.Helper()
+	SkipIfNotExternalAPI(t)
 
 	if _, err := exec.LookPath("anvil"); err != nil {
 		t.Skip("anvil not found on PATH")

@@ -9,6 +9,7 @@ import (
 )
 
 func TestDefaultValue(t *testing.T) {
+	testutil.SkipIfNotExternalAPI(t)
 	err := Initialize(context.Background(), testutil.TestLotusAPI, testutil.TestLotusToken)
 	require.NoError(t, err)
 	require.EqualValues(t, 1598306400, GenesisTimestamp)
@@ -16,12 +17,14 @@ func TestDefaultValue(t *testing.T) {
 
 func TestCalibNet(t *testing.T) {
 	// This test may fail when calibnet resets
+	testutil.SkipIfNotExternalAPI(t)
 	err := Initialize(context.Background(), testutil.CalibnetRPC, testutil.TestLotusToken)
 	require.NoError(t, err)
 	require.EqualValues(t, 1667326380, GenesisTimestamp)
 }
 
 func TestEpochToTime(t *testing.T) {
+	testutil.SkipIfNotExternalAPI(t)
 	err := Initialize(context.Background(), testutil.TestLotusAPI, testutil.TestLotusToken)
 	require.NoError(t, err)
 	require.EqualValues(t, 1598306400, GenesisTimestamp)
@@ -30,6 +33,7 @@ func TestEpochToTime(t *testing.T) {
 }
 
 func TestUnixToEpoch(t *testing.T) {
+	testutil.SkipIfNotExternalAPI(t)
 	err := Initialize(context.Background(), testutil.TestLotusAPI, testutil.TestLotusToken)
 	require.NoError(t, err)
 	require.EqualValues(t, 1598306400, GenesisTimestamp)
@@ -38,6 +42,7 @@ func TestUnixToEpoch(t *testing.T) {
 }
 
 func TestTimeToEpoch(t *testing.T) {
+	testutil.SkipIfNotExternalAPI(t)
 	err := Initialize(context.Background(), testutil.TestLotusAPI, testutil.TestLotusToken)
 	require.NoError(t, err)
 	require.EqualValues(t, 1598306400, GenesisTimestamp)
