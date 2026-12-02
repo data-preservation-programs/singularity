@@ -195,14 +195,17 @@ func TestIntegration_DDOFullDealFlow(t *testing.T) {
 	t.Logf("SP config: minPiece=%d, maxPiece=%d, minTerm=%d, maxTerm=%d",
 		spCfg.MinPieceSize, spCfg.MaxPieceSize, spCfg.MinTermLen, spCfg.MaxTermLen)
 
-	// --- Step 3: Use Anvil's pre-funded account 0 as client ---
-	// Account 0 already has USDFC tokens and deposited funds on calibnet.
-	clientKey := testutil.AnvilFunderKey(t)
+	// --- Step 3: Fresh client funded on the fork ---
+	// anvil's account 0 is a public key with other people's rails on calibnet,
+	// whose settled lockup eats any deposit; a fresh key has no payments state
+	clientKey, clientAddr := testutil.GenerateTestKey(t)
+	testutil.FundEVMWallet(t, rpcURL, clientAddr, testutil.OneEther)
+	testutil.DealERC20(t, rpcURL, usdfcAddr, clientAddr, new(big.Int).Mul(big.NewInt(1000), testutil.OneEther))
 	clientSigner, err := signer.NewSecp256k1SignerFromECDSA(clientKey)
 	require.NoError(t, err)
 	evmSigner, ok := signer.AsEVM(clientSigner)
 	require.True(t, ok)
-	t.Logf("Client wallet (Anvil account 0): %s", evmSigner.EVMAddress().Hex())
+	t.Logf("Client wallet: %s", clientAddr.Hex())
 
 	// --- Step 4: Build test pieces ---
 	// Use a valid piece CID (commp)
@@ -244,7 +247,6 @@ func TestIntegration_DDOFullDealFlow(t *testing.T) {
 	callData, err := parsedABI.Pack("createAllocationRequests", pieceInfos)
 	require.NoError(t, err)
 
-	clientAddr := evmSigner.EVMAddress()
 	testutil.AnvilImpersonate(t, rpcURL, clientAddr)
 	txHash := testutil.SendImpersonatedTx(t, rpcURL, clientAddr, ddoAddr, callData)
 	t.Logf("createAllocationRequests tx: %s", txHash.Hex())

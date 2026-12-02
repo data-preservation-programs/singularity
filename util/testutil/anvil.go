@@ -31,6 +31,7 @@ func (a *AnvilInstance) Close() {
 // Returns when the fork is ready to accept connections.
 func StartAnvil(t *testing.T, upstreamRPC string) *AnvilInstance {
 	t.Helper()
+	SkipIfNotExternalAPI(t)
 
 	if _, err := exec.LookPath("anvil"); err != nil {
 		t.Skip("anvil not found on PATH")
@@ -45,6 +46,7 @@ func StartAnvil(t *testing.T, upstreamRPC string) *AnvilInstance {
 		"--fork-url", upstreamRPC,
 		"--port", fmt.Sprintf("%d", port),
 		"--silent",
+		"--hardfork", "cancun",
 	}
 	// forest gateway needs bearer auth; anvil supports --fork-header
 	haveTok := os.Getenv("FOREST_JWT") != ""
