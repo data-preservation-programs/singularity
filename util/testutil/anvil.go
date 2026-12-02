@@ -46,6 +46,7 @@ func StartAnvil(t *testing.T, upstreamRPC string) *AnvilInstance {
 		"--fork-url", upstreamRPC,
 		"--port", fmt.Sprintf("%d", port),
 		"--silent",
+		"--hardfork", "cancun",
 	}
 	// forest gateway needs bearer auth; anvil supports --fork-header
 	haveTok := os.Getenv("FOREST_JWT") != ""
