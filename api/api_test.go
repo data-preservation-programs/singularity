@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -98,6 +99,16 @@ func setupMockDeal() deal.Handler {
 	m := new(deal.MockDeal)
 	m.On("ListHandler", mock.Anything, mock.Anything, mock.Anything).
 		Return([]model.Deal{{}}, nil)
+	byProvider := func(id string) any {
+		return mock.MatchedBy(func(p deal.Proposal) bool { return p.ProviderID == id })
+	}
+	m.On("SendManualHandler", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, byProvider("f0save")).
+		Return(&model.Deal{Provider: "f0save", ProposalID: "proposal-save", State: model.DealProposed}, nil)
+	m.On("SendManualHandler", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, byProvider("f0reject")).
+		Return((*model.Deal)(nil), errors.New("deal rejected by provider"))
+	// collides with a row the test inserts, so the provider accepts but the save fails
+	m.On("SendManualHandler", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, byProvider("f0dup")).
+		Return(&model.Deal{ID: 4242, Provider: "f0dup", ProposalID: "proposal-dup", State: model.DealProposed}, nil)
 	m.On("SendManualHandler", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(&model.Deal{}, nil)
 	return m
@@ -682,6 +693,11 @@ func TestAllAPIs(t *testing.T) {
 				require.True(t, resp.IsSuccess())
 				require.Len(t, resp.Payload, 1)
 			})
+			countDeals := func(provider string) int64 {
+				var n int64
+				require.NoError(t, db.Model(&model.Deal{}).Where("provider = ?", provider).Count(&n).Error)
+				return n
+			}
 			t.Run("SendManual", func(t *testing.T) {
 				resp, err := client.Deal.SendManual(&deal2.SendManualParams{
 					Proposal: &models.DealProposal{},
@@ -690,6 +706,42 @@ func TestAllAPIs(t *testing.T) {
 				require.NoError(t, err)
 				require.True(t, resp.IsSuccess())
 				require.NotNil(t, resp.Payload)
+				require.Zero(t, resp.Payload.ID)
+				var n int64
+				require.NoError(t, db.Model(&model.Deal{}).Count(&n).Error)
+				require.Zero(t, n)
+			})
+			t.Run("SendManualSave", func(t *testing.T) {
+				resp, err := client.Deal.SendManual(&deal2.SendManualParams{
+					Proposal: &models.DealProposal{ProviderID: "f0save", Save: ptr.Of(true)},
+					Context:  ctx,
+				})
+				require.NoError(t, err)
+				require.NotZero(t, resp.Payload.ID)
+				var saved model.Deal
+				require.NoError(t, db.First(&saved, resp.Payload.ID).Error)
+				require.Equal(t, "f0save", saved.Provider)
+				require.Equal(t, "proposal-save", saved.ProposalID)
+			})
+			t.Run("SendManualRejected", func(t *testing.T) {
+				_, err := client.Deal.SendManual(&deal2.SendManualParams{
+					Proposal: &models.DealProposal{ProviderID: "f0reject", Save: ptr.Of(true)},
+					Context:  ctx,
+				})
+				var serverErr *deal2.SendManualInternalServerError
+				require.ErrorAs(t, err, &serverErr)
+				require.Zero(t, countDeals("f0reject"))
+			})
+			t.Run("SendManualSaveFailed", func(t *testing.T) {
+				require.NoError(t, db.Create(&model.Deal{ID: 4242, Provider: "existing"}).Error)
+				_, err := client.Deal.SendManual(&deal2.SendManualParams{
+					Proposal: &models.DealProposal{ProviderID: "f0dup", Save: ptr.Of(true)},
+					Context:  ctx,
+				})
+				var serverErr *deal2.SendManualInternalServerError
+				require.ErrorAs(t, err, &serverErr)
+				require.Contains(t, serverErr.Payload.Err, "deal proposal proposal-dup accepted by provider but not saved")
+				require.Zero(t, countDeals("f0dup"))
 			})
 		})
 

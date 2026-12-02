@@ -56,6 +56,9 @@ type DealProposal struct {
 	// Root CID that is required as part of the deal proposal, if empty, will be set to empty CID
 	RootCid *string `json:"rootCid,omitempty"`
 
+	// Whether to save the accepted deal proposal to the database for tracking
+	Save *bool `json:"save,omitempty"`
+
 	// Deal start delay in epoch or in duration format, i.e. 1000, 72h
 	StartDelay *string `json:"startDelay,omitempty"`
 
