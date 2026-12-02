@@ -111,7 +111,7 @@ func (a *Client) ListDeals(params *ListDealsParams, opts ...ClientOption) (*List
 /*
 SendManual sends a manual deal proposal
 
-Send a manual deal proposal
+Send a manual deal proposal. If save is set, the accepted deal is stored and returned with its ID; a 500 after provider acceptance means the deal was proposed but not saved, reconcile rather than resubmit.
 */
 func (a *Client) SendManual(params *SendManualParams, opts ...ClientOption) (*SendManualOK, error) {
 	// NOTE: parameters are not validated before sending

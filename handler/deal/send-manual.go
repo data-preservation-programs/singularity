@@ -38,6 +38,7 @@ type Proposal struct {
 	PieceCID        string   `json:"pieceCid"`                             // Piece CID
 	PieceSize       string   `json:"pieceSize"`                            // Piece size
 	FileSize        uint64   `json:"fileSize"`                             // File size in bytes for boost to fetch the CAR file
+	Save            bool     `default:"false"      json:"save"`            // Whether to save the accepted deal proposal to the database for tracking
 }
 
 func argToDuration(s string) (time.Duration, error) {
@@ -162,7 +163,7 @@ func (DefaultHandler) SendManualHandler(
 
 // @ID SendManual
 // @Summary Send a manual deal proposal
-// @Description Send a manual deal proposal
+// @Description Send a manual deal proposal. If save is set, the accepted deal is stored and returned with its ID; a 500 after provider acceptance means the deal was proposed but not saved, reconcile rather than resubmit.
 // @Tags Deal
 // @Accept json
 // @Produce json

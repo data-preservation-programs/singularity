@@ -1888,7 +1888,7 @@ const docTemplate = `{
         },
         "/send_deal": {
             "post": {
-                "description": "Send a manual deal proposal",
+                "description": "Send a manual deal proposal. If save is set, the accepted deal is stored and returned with its ID; a 500 after provider acceptance means the deal was proposed but not saved, reconcile rather than resubmit.",
                 "consumes": [
                     "application/json"
                 ],
@@ -6922,6 +6922,11 @@ const docTemplate = `{
                     "description": "Root CID that is required as part of the deal proposal, if empty, will be set to empty CID",
                     "type": "string",
                     "default": "bafkqaaa"
+                },
+                "save": {
+                    "description": "Whether to save the accepted deal proposal to the database for tracking",
+                    "type": "boolean",
+                    "default": false
                 },
                 "startDelay": {
                     "description": "Deal start delay in epoch or in duration format, i.e. 1000, 72h",
