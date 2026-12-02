@@ -68,6 +68,13 @@ func FundEVMWallet(t *testing.T, rpcURL string, to common.Address, amount *big.I
 	return signedTx.Hash()
 }
 
+// DealERC20 sets the token balance of holder on the fork via anvil_dealERC20.
+// tests must not depend on live testnet balances of well-known keys, those get drained.
+func DealERC20(t *testing.T, rpcURL string, token, holder common.Address, amount *big.Int) {
+	t.Helper()
+	anvilRPC(t, rpcURL, "anvil_dealERC20", []any{holder.Hex(), token.Hex(), "0x" + amount.Text(16)})
+}
+
 // GenerateTestKey creates a fresh ECDSA key pair for testing and returns
 // the private key and its corresponding EVM address.
 func GenerateTestKey(t *testing.T) (*ecdsa.PrivateKey, common.Address) {

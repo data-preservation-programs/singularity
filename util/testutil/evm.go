@@ -24,7 +24,8 @@ import (
 func waitForReceipt(t *testing.T, client *ethclient.Client, hash common.Hash) *types.Receipt {
 	t.Helper()
 	ctx := context.Background()
-	for range 30 {
+	// txs touching cold contract state block on fork fetches from upstream
+	for range 300 {
 		receipt, err := client.TransactionReceipt(ctx, hash)
 		if err == nil {
 			return receipt
@@ -34,7 +35,7 @@ func waitForReceipt(t *testing.T, client *ethclient.Client, hash common.Hash) *t
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	t.Fatalf("transaction %s not mined after 3s", hash.Hex())
+	t.Fatalf("transaction %s not mined after 30s", hash.Hex())
 	return nil
 }
 
