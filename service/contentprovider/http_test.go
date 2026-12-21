@@ -12,6 +12,7 @@ import (
 
 	"github.com/data-preservation-programs/singularity/model"
 	"github.com/data-preservation-programs/singularity/store"
+	singularityutil "github.com/data-preservation-programs/singularity/util"
 	"github.com/data-preservation-programs/singularity/util/testutil"
 	commcid "github.com/filecoin-project/go-fil-commcid"
 	"github.com/gotidy/ptr"
@@ -311,6 +312,75 @@ func makeGatewayHandler(db *gorm.DB) http.Handler {
 		DeserializedResponses: false,
 		NoDNSLink:             true,
 	}, backend)
+}
+
+// block ids are not guaranteed to follow car layout, see #693
+func TestPieceBlockIDsOutOfCarOrder(t *testing.T) {
+	testutil.All(t, func(ctx context.Context, t *testing.T, db *gorm.DB) {
+		pieceCID := cid.NewCidV1(cid.FilCommitmentUnsealed, util.Hash([]byte("out_of_order")))
+		rootCID := cid.NewCidV1(cid.Raw, util.Hash([]byte("first")))
+		expected, err := singularityutil.GenerateCarHeader(rootCID)
+		require.NoError(t, err)
+
+		var carBlocks []model.CarBlock
+		ids := []model.CarBlockID{101, 103, 102}
+		for i, data := range []string{"first", "second", "third"} {
+			c := cid.NewCidV1(cid.Raw, util.Hash([]byte(data)))
+			vint := varint.ToUvarint(uint64(c.ByteLen() + len(data)))
+			offset := len(expected)
+			expected = append(expected, vint...)
+			expected = append(expected, c.Bytes()...)
+			expected = append(expected, data...)
+			carBlocks = append(carBlocks, model.CarBlock{
+				ID:             ids[i],
+				CID:            model.CID(c),
+				CarOffset:      int64(offset),
+				CarBlockLength: int32(len(expected) - offset),
+				Varint:         vint,
+				RawBlock:       []byte(data),
+			})
+		}
+
+		car := model.Car{
+			PieceCID:  model.CID(pieceCID),
+			PieceSize: 256,
+			FileSize:  int64(len(expected)),
+			RootCID:   model.CID(rootCID),
+			PieceType: model.DataPiece,
+			Attachment: &model.SourceAttachment{
+				Preparation: &model.Preparation{},
+				Storage:     &model.Storage{Type: "local"},
+			},
+		}
+		require.NoError(t, db.Create(&car).Error)
+		for i := range carBlocks {
+			carBlocks[i].CarID = &car.ID
+		}
+		require.NoError(t, db.Create(&carBlocks).Error)
+
+		s := HTTPServer{dbNoContext: db}
+		get := func(handler echo.HandlerFunc) *httptest.ResponseRecorder {
+			rec := httptest.NewRecorder()
+			c := echo.New().NewContext(httptest.NewRequest(http.MethodGet, "/", nil), rec)
+			c.SetParamNames("id")
+			c.SetParamValues(pieceCID.String())
+			require.NoError(t, handler(c))
+			return rec
+		}
+
+		// download server builds its reader from the metadata response
+		rec := get(s.getMetadataHandler)
+		require.Equal(t, http.StatusOK, rec.Code)
+		var metadata PieceMetadata
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &metadata))
+		reader, err := store.NewPieceReader(ctx, metadata.Car, metadata.Storage, metadata.CarBlocks, metadata.Files)
+		require.NoError(t, err)
+		require.NoError(t, reader.Close())
+
+		rec = get(s.handleGetPiece)
+		require.Equal(t, http.StatusOK, rec.Code)
+		require.Equal(t, expected, rec.Body.Bytes())
+	})
 }
 
 func TestIPFSGateway(t *testing.T) {
